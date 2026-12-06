@@ -2,7 +2,7 @@ import { canAccessApp, createClient, retryAuth, SignInWithGoogle, useAuth } from
 import { useEffect, useRef, useState } from "preact/hooks";
 import type app from "../server/index";
 import { browserCommute } from "./commute";
-import { APPLICATION_STAGES, isReviewed, mergeTracking, stageLabel, type TrackingState } from "../shared/tracking";
+import { APPLICATION_STAGES, isReviewed, mergeTracking, trackingTimes, stageLabel, type TrackingState } from "../shared/tracking";
 import { domainCallbackUrl } from "../shared/domain-auth";
 import { DOMAIN_CONFIG } from "../shared/local-domain-config";
 import { rankGroups, type SortKey } from "../shared/ranking";
@@ -38,7 +38,7 @@ function Dashboard(){
  const search=client.useAction("search"),store=client.useMutation("storeSearch"),trackRole=client.useMutation("trackRole"),commute=client.useAction("commute");
  const [results,setResults]=useState<Partial<Record<SourceKey,SourceResult>>>({});
  const [busy,setBusy]=useState(false),[working,setWorking]=useState<string[]>([]),[error,setError]=useState("");
- const [tab,setTab]=useState("new"),[query,setQuery]=useState(""),[region,setRegion]=useState("nearby"),[source,setSource]=useState("all"),[interest,setInterest]=useState(true),[sort,setSort]=useState("closing"),[maxDrive,setMaxDrive]=useState(60);
+ const [tab,setTab]=useState("new"),[query,setQuery]=useState(""),[region,setRegion]=useState("nearby"),[source,setSource]=useState("all"),[interest,setInterest]=useState(true),[sort,setSort]=useState<SortKey>("closing"),[maxDrive,setMaxDrive]=useState(60);
  const [stageFilter,setStageFilter]=useState("all"),[trackingBusy,setTrackingBusy]=useState<Record<string,boolean>>({});
  const [routes,setRoutes]=useState<Record<string,Route>>({}),[routeBusy,setRouteBusy]=useState<Record<string,boolean>>({});
  const started=useRef(false),refreshing=useRef(false);
@@ -62,7 +62,8 @@ function Dashboard(){
  const allJobs=Object.values(results).flatMap(r=>r?.jobs||[]);
  for(const record of saved){if(!record.job)continue;try{const job=JSON.parse(record.job) as Job;if(!allJobs.some(j=>j.id===job.id))allJobs.push(job);}catch{}}
  const groups=groupJobs(allJobs);
- const status=(g:Job[])=>mergeTracking(saved.filter(b=>g.some(j=>j.id===b.key)));
+ const records=(g:Job[])=>saved.filter(b=>g.some(j=>j.id===b.key));
+ const status=(g:Job[])=>mergeTracking(records(g));
  // New: untouched open roles. Reviewed: anything opened, dismissed, shortlisted or applied to.
  // Closed roles only stay in Reviewed when shortlisted or applied to.
  const inTab=(g:Job[],s:TrackingState,t:string)=>t==="new"?!isReviewed(s)&&!g.every(j=>isExpired(j))
@@ -78,10 +79,10 @@ function Dashboard(){
   const r=routes[j.id];if(r?.minutes!=null&&r.minutes>maxDrive)return false;return true;
  };
  const counts:Record<string,number>={};for(const g of groups){if(!matchesFilters(g))continue;const s=status(g);for(const [t] of tabs)if(inTab(g,s,t))counts[t]=(counts[t]||0)+1;}
- const visible=rankGroups(groups.map(group=>({group,state:status(group)})).filter(({group:g,state:s})=>{
+ const visible=rankGroups(groups.map(group=>({group,state:status(group),times:trackingTimes(records(group))})).filter(({group:g,state:s})=>{
   if(!inTab(g,s,tab)||!matchesFilters(g))return false;
   return !(tab==="applied"&&stageFilter!=="all"&&s.applicationStatus!==stageFilter);
- }),tab,sort as SortKey).map(r=>r.group);
+ }),tab,sort).map(r=>r.group);
  const checked=Object.values(results).map(r=>r?.checkedAt||0);const latest=checked.length?Math.max(...checked):0;
  async function mark(g:Job[],field:string,value:string){
   setTrackingBusy(b=>({...b,[g[0].id]:true}));
@@ -100,7 +101,7 @@ function Dashboard(){
  <p className="mt-1 text-[10px] text-[#a2ad99]">Road estimates exclude traffic.</p>
  </div>
  </section>
- <div className="mt-5 flex flex-wrap items-center justify-between gap-4"><nav aria-label="Listings" className="flex gap-5 text-sm">{tabs.map(([value,label])=><button onClick={()=>setTab(value)} className={"cursor-pointer border-b-2 pb-3 "+(tab===value?"border-[#ef936d] font-bold text-[#e9ede3]":"border-transparent text-[#a2ad99]")}>{label}<span className="ml-2 rounded-full bg-[#303c2a] px-2 py-0.5 text-xs">{counts[value]||0}</span></button>)}</nav><div className="flex items-center gap-3"><span className="text-[11px] text-[#a2ad99]" role="status">{busy?"Checking sources…":latest?"Checked "+new Date(latest).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"Ready to search"}</span><button disabled={busy} onClick={()=>void refresh()} className={button+" flex items-center gap-2 bg-[#abc581] text-[#182012] hover:bg-[#c4dba5]"}><Icon name="refresh" size={16}/>{busy?"Searching…":"Refresh sources"}</button></div></div>
+ <div className="mt-5 flex flex-wrap items-center justify-between gap-4"><nav aria-label="Listings" className="flex gap-5 text-sm">{tabs.map(([value,label])=><button onClick={()=>{setTab(value);setSort(value==="new"?"closing":"recent");}} className={"cursor-pointer border-b-2 pb-3 "+(tab===value?"border-[#ef936d] font-bold text-[#e9ede3]":"border-transparent text-[#a2ad99]")}>{label}<span className="ml-2 rounded-full bg-[#303c2a] px-2 py-0.5 text-xs">{counts[value]||0}</span></button>)}</nav><div className="flex items-center gap-3"><span className="text-[11px] text-[#a2ad99]" role="status">{busy?"Checking sources…":latest?"Checked "+new Date(latest).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"Ready to search"}</span><button disabled={busy} onClick={()=>void refresh()} className={button+" flex items-center gap-2 bg-[#abc581] text-[#182012] hover:bg-[#c4dba5]"}><Icon name="refresh" size={16}/>{busy?"Searching…":"Refresh sources"}</button></div></div>
  <div className="mt-6 grid gap-6 lg:grid-cols-[235px_1fr]">
  <aside><div className="rounded-xl border border-[#364032] bg-[#1d241d] p-5"><div className="mb-5 flex items-center justify-between"><h2 className="text-sm font-bold">Refine your search</h2><button className="cursor-pointer text-xs text-[#a2ad99] underline" onClick={()=>{setQuery("");setRegion("nearby");setSource("all");setInterest(true);setMaxDrive(data?.settings.maxDrive||60);setStageFilter("all");}}>Reset</button></div>
  <label className="mb-2 block text-xs font-bold" for="keyword">Keyword or employer</label><div className="flex items-center gap-2 rounded-lg border border-[#364032] bg-[#171e16] px-3"><Icon name="search" size={15}/><input id="keyword" placeholder="e.g. Thales" value={query} onInput={e=>setQuery(e.currentTarget.value)} className="min-w-0 w-full bg-transparent py-3 text-xs outline-none placeholder:text-[#89967f]"/></div>
@@ -108,7 +109,7 @@ function Dashboard(){
  <label className="mb-2 mt-5 block text-xs font-bold" for="source">Listed on</label><select id="source" value={source} onChange={e=>setSource(e.currentTarget.value)} className="w-full rounded-lg border border-[#364032] bg-[#171e16] p-3 text-xs"><option value="all">All sources</option>{SOURCES.map(s=><option value={s.key}>{s.name}</option>)}</select>
  <label className="mt-5 flex cursor-pointer items-start gap-2 text-xs leading-5"><input type="checkbox" checked={interest} onChange={e=>setInterest(e.currentTarget.checked)} className="mt-1 accent-[#abc581]"/>Include register-your-interest listings</label>
  </div><div className="mt-5 px-1"><h2 className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#a2ad99]">CONNECTED SOURCES</h2>{SOURCES.map(s=>{const r=results[s.key];return <div className="border-b border-[#364032] py-3"><div className="flex items-center justify-between text-xs"><a href={s.key==="gov"&&origin?sourceUrl(s.key,origin.postcode,data?.settings.radius):s.url} target="_blank" rel="noreferrer" className="font-bold hover:underline">{s.name} ↗</a><span className={"h-1.5 w-1.5 rounded-full "+(working.includes(s.key)?"animate-pulse bg-[#e9ac63]":r?.error?"bg-[#ed9574]":r?"bg-[#abc581]":"bg-[#596451]")}/></div><p className="mt-1 text-[10px] leading-4 text-[#a2ad99]">{working.includes(s.key)?"Searching…":r?.error?r.error:r?.incomplete?"Partial results — refresh again":r?`${r.jobs.length} software degree listings · checked`:s.label}</p></div>;})}</div></aside>
- <section aria-label="Apprenticeship results"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-bold">{visible.length} {visible.length===1?"opportunity":"opportunities"}<span className="ml-2 font-normal text-[#a2ad99]">{tab==="new"?"you haven’t looked at yet":tab==="reviewed"?"already seen or tracked":"in your list"}</span></p><label className="flex items-center gap-2 text-xs text-[#a2ad99]">Sort by<select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.currentTarget.value)} className="bg-transparent font-bold text-[#e9ede3]"><option value="closing">Closing soon</option><option value="salary">Highest salary</option><option value="employer">Employer A–Z</option></select></label></div>
+ <section aria-label="Apprenticeship results"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-bold">{visible.length} {visible.length===1?"opportunity":"opportunities"}<span className="ml-2 font-normal text-[#a2ad99]">{tab==="new"?"you haven’t looked at yet":tab==="reviewed"?"already seen or tracked":"in your list"}</span></p><label className="flex items-center gap-2 text-xs text-[#a2ad99]">Sort by<select aria-label="Sort listings" value={sort} onChange={e=>setSort(e.currentTarget.value as SortKey)} className="bg-transparent font-bold text-[#e9ede3]">{tab!=="new"&&<option value="recent">Recently added</option>}<option value="closing">Closing soon</option><option value="salary">Highest salary</option><option value="employer">Employer A–Z</option></select></label></div>
  {tab==="applied"&&<label className="mb-5 flex flex-wrap items-center gap-3 text-xs text-[#a2ad99]">Application stage<select aria-label="Filter application stage" value={stageFilter} onChange={e=>setStageFilter(e.currentTarget.value)} className="rounded-lg border border-[#364032] bg-[#171e16] px-3 py-2 text-[#e9ede3]"><option value="all">All stages</option>{APPLICATION_STAGES.map(stage=><option value={stage.value}>{stage.label}</option>)}</select></label>}
  <p className="mb-5 text-[11px] leading-5 text-[#a2ad99]">Use “Check drive” to screen against {maxDrive} minutes. Unchecked journeys stay visible. Degree listings without an explicit Level 6 label need qualification confirmation.</p>
  {error&&<p role="alert" className="mb-4 rounded-lg bg-[#3c2821] p-4 text-sm">{error}</p>}

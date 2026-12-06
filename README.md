@@ -29,7 +29,7 @@ A new deployment does not need `LAKEBED_DEPLOY_ID`. For updates to an existing a
 
 ## Web app
 
-The app offers keyword, location and source filters, deadline/salary/employer sorting, JSON export and driving-time estimates. The default discovery area covers the North West and remote roles; unknown workplaces remain available under All locations.
+The app offers keyword, location and source filters, deadline/salary/employer sorting (Reviewed, Shortlist and Applied default to most recently added first), JSON export and driving-time estimates. The default discovery area covers the North West and remote roles; unknown workplaces remain available under All locations.
 
 Listings are split into New and Reviewed. New holds open roles you haven't touched yet. Opening an advert, pressing Dismiss, shortlisting or setting an application status moves a role to Reviewed. A role that was only viewed or dismissed can be moved back to New. Closed roles leave Reviewed unless they are shortlisted or have an application status. The bookmark button only controls shortlist membership. Application status is separate: Not applied, Applied, Online assessment, Assessment centre (AC), Interview, Offer received, Rejected or Withdrawn. The Applied tab includes every application stage and has a stage filter. Tracked roles retain snapshots after adverts close or disappear.
 

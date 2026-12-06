@@ -13,6 +13,10 @@ export type TrackingRecord = {
   shortlisted?: boolean;
   applicationStatus?: string;
   viewed?: boolean;
+  reviewedAt?: number;
+  shortlistedAt?: number;
+  appliedAt?: number;
+  createdAt?: string;
   updatedAt?: string;
 };
 export type TrackingState = { shortlisted: boolean; applicationStatus: ApplicationStatus; viewed: boolean };
@@ -47,4 +51,27 @@ export function stageLabel(status: ApplicationStatus): string {
 // A role is new until it has been opened, dismissed, shortlisted or given an application status.
 export function isReviewed(state: TrackingState): boolean {
   return state.viewed || state.shortlisted || !!state.applicationStatus;
+}
+// When a role joined each tracked list, in epoch ms (0 when it isn't in that list).
+export type TrackingTimes = { reviewedAt: number; shortlistedAt: number; appliedAt: number };
+export function trackingTimes(records: TrackingRecord[]): TrackingTimes {
+  const times: TrackingTimes = { reviewedAt: 0, shortlistedAt: 0, appliedAt: 0 };
+  for (const record of records) {
+    const state = trackingState(record);
+    // Rows written before timestamps existed fall back to the row's own write time.
+    const fallback = Date.parse(record.updatedAt || record.createdAt || "") || 0;
+    if (isReviewed(state)) times.reviewedAt = Math.max(times.reviewedAt, record.reviewedAt || fallback);
+    if (state.shortlisted) times.shortlistedAt = Math.max(times.shortlistedAt, record.shortlistedAt || fallback);
+    if (state.applicationStatus) times.appliedAt = Math.max(times.appliedAt, record.appliedAt || fallback);
+  }
+  return times;
+}
+// Stamp a list's time when a role enters it; keep it while the role stays; clear it when the role leaves.
+export function stampTimes(before: TrackingState, after: TrackingState, times: TrackingTimes, now = Date.now()): TrackingTimes {
+  const stamp = (was: boolean, is: boolean, at: number) => !is ? 0 : was && at ? at : now;
+  return {
+    reviewedAt: stamp(isReviewed(before), isReviewed(after), times.reviewedAt),
+    shortlistedAt: stamp(before.shortlisted, after.shortlisted, times.shortlistedAt),
+    appliedAt: stamp(!!before.applicationStatus, !!after.applicationStatus, times.appliedAt),
+  };
 }

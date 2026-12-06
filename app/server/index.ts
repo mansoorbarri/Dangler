@@ -1,7 +1,7 @@
 import { action, boolean, capsule, mutation, query, string, number, table, userId } from "lakebed/server";
 import { fetchSource } from "./sources";
 import { SOURCES, TOWNS, type SourceKey, type SourceResult } from "../shared/jobs";
-import { isReviewed, mergeTracking, updateTracking } from "../shared/tracking";
+import { isReviewed, mergeTracking, stampTimes, trackingTimes, updateTracking } from "../shared/tracking";
 import { readSettings } from "./settings";
 
 export default capsule({
@@ -9,7 +9,7 @@ export default capsule({
   auth:{requireSignIn:false},
   schema:{
     searches:table({owner:userId(),source:string(),payload:string(),updated:number()}).index("by_owner",["owner"]),
-    bookmarks:table({owner:userId(),key:string(),status:string(),shortlisted:boolean().optional(),applicationStatus:string().optional(),viewed:boolean().optional(),job:string().optional()}).index("by_owner",["owner"]),
+    bookmarks:table({owner:userId(),key:string(),status:string(),shortlisted:boolean().optional(),applicationStatus:string().optional(),viewed:boolean().optional(),reviewedAt:number().optional(),shortlistedAt:number().optional(),appliedAt:number().optional(),job:string().optional()}).index("by_owner",["owner"]),
   },
   queries:{
     dashboard:query(async(ctx)=>{
@@ -38,8 +38,8 @@ export default capsule({
       if(!keys.includes(job.id)||url.protocol!=="https:"||!["www.findapprenticeship.service.gov.uk","higherin.com","notgoingtouni.co.uk"].includes(url.hostname))throw new Error("Invalid listing snapshot.");
       const rows=await ctx.db.bookmarks.withIndex("by_owner",q=>q.eq("owner",userId)).collect();
       const existing=rows.filter(r=>keys.includes(r.key));
-      const state=updateTracking(mergeTracking(existing),field,value);
-      const patch={key:job.id,status:"",...state,job:jobJson};
+      const before=mergeTracking(existing),state=updateTracking(before,field,value);
+      const patch={key:job.id,status:"",...state,...stampTimes(before,state,trackingTimes(existing)),job:jobJson};
       // Consolidate aliases in one transaction, preserving the other dimension.
       if(isReviewed(state)){
         if(existing.length)await ctx.db.bookmarks.update(existing[0].id,patch);
