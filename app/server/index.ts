@@ -1,7 +1,7 @@
 import { action, boolean, capsule, mutation, query, string, number, table, userId } from "lakebed/server";
 import { fetchSource } from "./sources";
 import { SOURCES, TOWNS, type SourceKey, type SourceResult } from "../shared/jobs";
-import { mergeTracking, updateTracking } from "../shared/tracking";
+import { isReviewed, mergeTracking, updateTracking } from "../shared/tracking";
 import { readSettings } from "./settings";
 
 export default capsule({
@@ -9,7 +9,7 @@ export default capsule({
   auth:{requireSignIn:false},
   schema:{
     searches:table({owner:userId(),source:string(),payload:string(),updated:number()}).index("by_owner",["owner"]),
-    bookmarks:table({owner:userId(),key:string(),status:string(),shortlisted:boolean().optional(),applicationStatus:string().optional(),job:string().optional()}).index("by_owner",["owner"]),
+    bookmarks:table({owner:userId(),key:string(),status:string(),shortlisted:boolean().optional(),applicationStatus:string().optional(),viewed:boolean().optional(),job:string().optional()}).index("by_owner",["owner"]),
   },
   queries:{
     dashboard:query(async(ctx)=>{
@@ -41,7 +41,7 @@ export default capsule({
       const state=updateTracking(mergeTracking(existing),field,value);
       const patch={key:job.id,status:"",...state,job:jobJson};
       // Consolidate aliases in one transaction, preserving the other dimension.
-      if(state.shortlisted||state.applicationStatus){
+      if(isReviewed(state)){
         if(existing.length)await ctx.db.bookmarks.update(existing[0].id,patch);
         else await ctx.db.bookmarks.insert({owner:userId,...patch});
         for(const row of existing.slice(1))await ctx.db.bookmarks.delete(row.id);

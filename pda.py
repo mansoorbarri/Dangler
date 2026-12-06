@@ -48,7 +48,8 @@ def clean(value):
 
 def software_match(title, level):
     text = title + " " + level
-    return bool(re.search(r"software\s*(engineering|engineer|development|developer)|(?:web|application|full.stack)\s*developer", title, re.I)
+    return bool((re.search(r"software\s*(engineering|engineer|development|developer)|(?:web|application|full.stack)\s*developer", title, re.I)
+                 or re.search(r"digital\s*(?:&|and)\s*technology\s*solutions", text, re.I))
                 and re.search(r"level\s*6|\bl6\b|degree", text, re.I)
                 and not re.search(r"level\s*[23457]|\bl[23457]\b|master", text, re.I))
 

@@ -31,7 +31,7 @@ A new deployment does not need `LAKEBED_DEPLOY_ID`. For updates to an existing a
 
 The app offers keyword, location and source filters, deadline/salary/employer sorting, JSON export and driving-time estimates. The default discovery area covers the North West and remote roles; unknown workplaces remain available under All locations.
 
-The bookmark button only controls shortlist membership. Application status is separate: Not applied, Applied, Online assessment, Assessment centre (AC), Interview, Offer received, Rejected or Withdrawn. The Applied tab includes every application stage and has a stage filter. Tracked roles retain snapshots after adverts close or disappear.
+Listings are split into New and Reviewed. New holds open roles you haven't touched yet. Opening an advert, pressing Dismiss, shortlisting or setting an application status moves a role to Reviewed. A role that was only viewed or dismissed can be moved back to New. Closed roles leave Reviewed unless they are shortlisted or have an application status. The bookmark button only controls shortlist membership. Application status is separate: Not applied, Applied, Online assessment, Assessment centre (AC), Interview, Offer received, Rejected or Withdrawn. The Applied tab includes every application stage and has a stage filter. Tracked roles retain snapshots after adverts close or disappear.
 
 Search results are cached for 15 minutes. Refresh walks up to 10 pages per source. Failed refreshes retain previous results and display source errors. Local Lakebed state resets when the dev server restarts; hosted state persists. Guest sessions are private to the browser, and Google sign-in upgrades them to an account.
 
@@ -64,9 +64,9 @@ Cache and seen-history files stay in ignored `data/` beside the script. They are
 
 ## Matching and journeys
 
-Titles must explicitly mention software engineering/development or a web/application/full-stack developer role. Broad technology, cyber security, data and AI programmes are excluded. Explicit Levels 2–5, Level 7 and master's labels are excluded. A board's generic degree label requires qualification confirmation.
+Titles must explicitly mention software engineering/development or a web/application/full-stack developer role, or the title or training course must name Digital & Technology Solutions (DTS). Broad technology, cyber security, data and AI programmes are excluded. Explicit Levels 2–5, Level 7 and master's labels are excluded. A board's generic degree label requires qualification confirmation.
 
-GOV.UK searches every Level 6 sector within the configured radius, then filters titles. Expired roles disappear from Discover after their published closing day. Unknown deadlines stay visible. Cross-site duplicates merge conservatively using employer, town, normalised role, intake and closing date; all source links are retained.
+GOV.UK searches every Level 6 sector within the configured radius, then filters titles. Expired roles disappear from New after their published closing day. Unknown deadlines stay visible. Cross-site duplicates merge conservatively using employer, town, normalised role, intake and closing date; all source links are retained.
 
 Driving checks use Postcodes.io and public OSRM routers, preferring the workplace postcode and otherwise a recognised town centre. Estimates exclude traffic. Failed, unchecked and unknown journeys remain visible; checked routes above the limit are hidden. A Google Maps link lets you verify the actual journey. Register-your-interest adverts are labelled separately from open applications.
 
@@ -78,7 +78,7 @@ See [domain/README.md](domain/README.md). The optional Worker proxy preserves th
 
 ```bash
 python -m unittest discover -s tests -p 'test_*.py'
-npx --yes tsx --test tests/jobs.test.ts tests/tracking.test.ts tests/config.test.ts
+npx --yes tsx --test tests/jobs.test.ts tests/tracking.test.ts tests/config.test.ts tests/ranking.test.ts
 node --test tests/domain.test.mjs tests/env.test.mjs
 node scripts/configure.mjs
 cd app

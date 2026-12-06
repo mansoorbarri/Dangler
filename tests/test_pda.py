@@ -16,13 +16,16 @@ class FinderTests(unittest.TestCase):
         self.assertFalse(more)
         local = [j for j in higher if pda.nearby(j['location'])]
         jobs = pda.deduplicate(gov + local)
-        self.assertEqual(len(jobs), 1)
+        self.assertEqual(len(jobs), 2)
         self.assertEqual(len(jobs[0]['also_listed_on']), 1)
         self.assertEqual(jobs[0]['salary'], '£24,000 a year')
         self.assertEqual(pda.parse_ngtu((FIXTURES / 'ngtu.json').read_text())[0], [])
 
     def test_strict_levels(self):
         self.assertTrue(pda.software_match('Software Engineering Apprentice', 'level 6'))
+        self.assertTrue(pda.software_match('Digital & Technology Solutions Degree Apprenticeship – Consulting', ''))
+        self.assertTrue(pda.software_match('Technology Consulting Apprentice', 'Digital and technology solutions professional (level 6)'))
+        self.assertFalse(pda.software_match('Digital and Technology Solutions', 'level 4'))
         for title, level in [('Software Engineering', 'level 7'), ('Software Development', 'level 4'), ('Technology degree apprentice', 'degree'), ('Cyber Security', 'level 6')]:
             self.assertFalse(pda.software_match(title, level))
 
